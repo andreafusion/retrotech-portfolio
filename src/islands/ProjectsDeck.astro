@@ -1,0 +1,818 @@
+---
+// /src/islands/ProjectsDeck.astro
+// Isla interactiva del deck de proyectos.
+// client:load — se hidrata en cuanto el JS llega al navegador.
+//
+// Gestos (Pointer Events API — touch + mouse, un solo listener):
+//   Swipe izq/der  → cambia proyecto (con tilt visual durante el arrastre)
+//   Swipe arriba   → abre detail sheet
+//   Tap            → abre detail sheet
+//
+// Fondo reactivo: CSS custom property --scene-bg-overlay en el body,
+//   leída por SceneProjects.astro para colorear el fondo.
+//
+// Sin frameworks. Sin librerías de gestos. Bundle extra: 0 bytes de runtime.
+
+import type { Project } from '@/data/projects';
+
+interface Props {
+  projects: Project[];
+}
+
+const { projects } = Astro.props;
+const total = projects.length;
+---
+
+<!-- ── Wrapper del deck ────────────────────────────── -->
+<div class="deck-root" id="deck-root" aria-label="Deck de proyectos">
+
+  <!-- Indicador numérico -->
+  <div class="deck-counter" aria-live="polite" aria-atomic="true">
+    <span id="deck-current">01</span>
+    <span class="counter-sep">/</span>
+    <span class="counter-total">{String(total).padStart(2,'0')}</span>
+  </div>
+
+  <!-- Stack de cartas (máx 3 visibles: fondo2, fondo1, activa) -->
+  <div class="deck-stage" id="deck-stage" aria-label="Cartas de proyectos">
+
+    <!-- Carta fondo 2 (la más alejada) -->
+    <div class="deck-card deck-card--bg2" aria-hidden="true"></div>
+    <!-- Carta fondo 1 -->
+    <div class="deck-card deck-card--bg1" aria-hidden="true"></div>
+
+    <!-- Carta activa -->
+    <article
+      class="deck-card deck-card--active"
+      id="deck-active"
+      role="button"
+      tabindex="0"
+      aria-label="Proyecto: pulsa para ver detalle"
+    >
+      <!-- Noise texture overlay -->
+      <div class="card-noise" aria-hidden="true"></div>
+
+      <div class="card-content">
+        <header class="card-header">
+          <span class="card-order" id="card-order">01 / {String(total).padStart(2,'0')}</span>
+          <div class="card-stack" id="card-stack" aria-label="Stack tecnológico"></div>
+        </header>
+
+        <div class="card-main">
+          <h3 class="card-title" id="card-title">Cargando...</h3>
+          <p class="card-tagline" id="card-tagline"></p>
+        </div>
+
+        <footer class="card-result" id="card-result"></footer>
+      </div>
+
+      <!-- Hint de gesto -->
+      <div class="card-gesture-hint" id="gesture-hint" aria-hidden="true">
+        <span class="hint-swipe">← swipe →</span>
+        <span class="hint-tap">↑ tap para detalle</span>
+      </div>
+    </article>
+  </div>
+
+  <!-- Dots de navegación -->
+  <div class="deck-dots" role="tablist" aria-label="Proyectos" id="deck-dots">
+    {projects.map((_, i) => (
+      <button
+        class="deck-dot"
+        role="tab"
+        aria-selected={i === 0 ? 'true' : 'false'}
+        aria-label={`Proyecto ${i + 1} de ${total}`}
+        data-index={i}
+      ></button>
+    ))}
+  </div>
+
+  <!-- Hint de swipe arriba -->
+  <p class="swipe-up-hint" aria-hidden="true">↑ swipe arriba para detalle</p>
+
+</div>
+
+<!-- ── Detail Sheet ──────────────────────────────── -->
+<div
+  class="detail-sheet"
+  id="detail-sheet"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Detalle del proyecto"
+  aria-hidden="true"
+>
+  <!-- Handle de arrastre (visual) -->
+  <div class="sheet-handle" aria-hidden="true"></div>
+
+  <div class="sheet-content">
+    <header class="sheet-header">
+      <div>
+        <h3 class="sheet-title" id="sheet-title"></h3>
+        <p class="sheet-tagline" id="sheet-tagline"></p>
+      </div>
+      <button class="sheet-close" id="sheet-close" aria-label="Cerrar detalle">
+        <span aria-hidden="true">✕</span>
+      </button>
+    </header>
+
+    <div class="sheet-stack" id="sheet-stack" aria-label="Stack tecnológico"></div>
+
+    <ul class="sheet-bullets" id="sheet-bullets" aria-label="Detalles del proyecto"></ul>
+
+    <div class="sheet-result" id="sheet-result"></div>
+
+    <a
+      class="sheet-cta"
+      id="sheet-cta"
+      href="#"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Ver caso de estudio"
+    >
+      <span>Ver caso</span>
+      <span aria-hidden="true">→</span>
+    </a>
+  </div>
+</div>
+
+<!-- Backdrop -->
+<div class="sheet-backdrop" id="sheet-backdrop" aria-hidden="true"></div>
+
+<!-- ════════════════════════════════════════════════════
+     SCRIPT — Lógica de gestos, estado y DOM updates
+════════════════════════════════════════════════════ -->
+<script>
+  import { PROJECTS } from '@/data/projects';
+  import type { Project } from '@/data/projects';
+
+  // ── Estado ────────────────────────────────────────────
+  let currentIndex = 0;
+  let isSheetOpen  = false;
+  const total      = PROJECTS.length;
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ── Elementos DOM ─────────────────────────────────────
+  const activeCard   = document.getElementById('deck-active')    as HTMLElement;
+  const counterEl    = document.getElementById('deck-current')   as HTMLElement;
+  const cardOrder    = document.getElementById('card-order')     as HTMLElement;
+  const cardTitle    = document.getElementById('card-title')     as HTMLElement;
+  const cardTagline  = document.getElementById('card-tagline')   as HTMLElement;
+  const cardStack    = document.getElementById('card-stack')     as HTMLElement;
+  const cardResult   = document.getElementById('card-result')    as HTMLElement;
+  const gestureHint  = document.getElementById('gesture-hint')   as HTMLElement;
+  const bg1Card      = document.querySelector('.deck-card--bg1') as HTMLElement;
+  const bg2Card      = document.querySelector('.deck-card--bg2') as HTMLElement;
+  const dots         = Array.from(document.querySelectorAll<HTMLButtonElement>('.deck-dot'));
+
+  const sheet        = document.getElementById('detail-sheet')   as HTMLElement;
+  const backdrop     = document.getElementById('sheet-backdrop') as HTMLElement;
+  const sheetTitle   = document.getElementById('sheet-title')    as HTMLElement;
+  const sheetTagline = document.getElementById('sheet-tagline')  as HTMLElement;
+  const sheetStack   = document.getElementById('sheet-stack')    as HTMLElement;
+  const sheetBullets = document.getElementById('sheet-bullets')  as HTMLElement;
+  const sheetResult  = document.getElementById('sheet-result')   as HTMLElement;
+  const sheetCta     = document.getElementById('sheet-cta')      as HTMLAnchorElement;
+  const sheetClose   = document.getElementById('sheet-close')    as HTMLButtonElement;
+  const sceneEl      = document.getElementById('scene-projects') as HTMLElement;
+
+  // ── Render de carta ───────────────────────────────────
+  function renderCard(p: Project, index: number): void {
+    const num = String(index + 1).padStart(2, '0');
+    const tot = String(total).padStart(2, '0');
+
+    counterEl.textContent  = num;
+    cardOrder.textContent  = `${num} / ${tot}`;
+    cardTitle.textContent  = p.title;
+    cardTagline.textContent = p.tagline;
+    cardResult.textContent  = p.result;
+
+    // Stack chips
+    cardStack.innerHTML = p.stack
+      .map(s => `<span class="stack-chip">${s}</span>`)
+      .join('');
+
+    // Dots
+    dots.forEach((d, i) => {
+      const isActive = i === index;
+      d.classList.toggle('is-active', isActive);
+      d.setAttribute('aria-selected', String(isActive));
+    });
+
+    // Fondo reactivo: actualiza CSS var en la escena
+    if (sceneEl) {
+      sceneEl.style.setProperty('--project-gradient', p.gradient);
+    }
+  }
+
+  // ── Navegación ────────────────────────────────────────
+  function goTo(index: number, direction: 'left' | 'right' | 'none' = 'none'): void {
+    if (index === currentIndex) return;
+    const bounded = (index + total) % total;
+
+    if (!prefersReduced && direction !== 'none') {
+      const exitX = direction === 'left' ? '-110%' : '110%';
+      activeCard.style.transition = 'transform 240ms cubic-bezier(0.22,1,0.36,1), opacity 200ms ease';
+      activeCard.style.transform  = `translateX(${exitX}) rotate(${direction === 'left' ? '-8deg' : '8deg'})`;
+      activeCard.style.opacity    = '0';
+
+      setTimeout(() => {
+        activeCard.style.transition = 'none';
+        activeCard.style.transform  = `translateX(${direction === 'left' ? '60%' : '-60%'})`;
+        activeCard.style.opacity    = '0';
+        currentIndex = bounded;
+        renderCard(PROJECTS[currentIndex]!, currentIndex);
+
+        // Force reflow antes de animar la entrada
+        activeCard.offsetHeight;
+        activeCard.style.transition = 'transform 280ms cubic-bezier(0.22,1,0.36,1), opacity 220ms ease';
+        activeCard.style.transform  = 'translateX(0) rotate(0deg)';
+        activeCard.style.opacity    = '1';
+      }, 220);
+    } else {
+      currentIndex = bounded;
+      renderCard(PROJECTS[currentIndex]!, currentIndex);
+    }
+
+    // Haptic
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+
+  function prev(): void { goTo(currentIndex - 1, 'right'); }
+  function next(): void { goTo(currentIndex + 1, 'left'); }
+
+  // ── Detail Sheet ──────────────────────────────────────
+  function openSheet(): void {
+    if (isSheetOpen) return;
+    const p = PROJECTS[currentIndex]!;
+    isSheetOpen = true;
+
+    sheetTitle.textContent   = p.title;
+    sheetTagline.textContent = p.tagline;
+    sheetResult.textContent  = p.result;
+
+    sheetStack.innerHTML = p.stack
+      .map(s => `<span class="stack-chip">${s}</span>`)
+      .join('');
+
+    sheetBullets.innerHTML = p.bullets
+      .map(b => `<li class="sheet-bullet"><span aria-hidden="true">›</span>${b}</li>`)
+      .join('');
+
+    if (p.url) {
+      sheetCta.href = p.url;
+      sheetCta.style.display = '';
+    } else {
+      sheetCta.style.display = 'none';
+    }
+
+    sheet.setAttribute('aria-hidden', 'false');
+    sheet.classList.add('is-open');
+    backdrop.classList.add('is-visible');
+    document.body.style.overflow = 'hidden';
+    sheetClose.focus();
+    if (navigator.vibrate) navigator.vibrate([10, 30, 10]);
+  }
+
+  function closeSheet(): void {
+    if (!isSheetOpen) return;
+    isSheetOpen = false;
+    sheet.setAttribute('aria-hidden', 'true');
+    sheet.classList.remove('is-open');
+    backdrop.classList.remove('is-visible');
+    document.body.style.overflow = '';
+    activeCard.focus();
+  }
+
+  sheetClose.addEventListener('click', closeSheet);
+  backdrop.addEventListener('click', closeSheet);
+
+  // Cerrar con Escape
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && isSheetOpen) closeSheet();
+  });
+
+  // ── Gestos (Pointer Events) ───────────────────────────
+  interface GestureState {
+    startX:   number;
+    startY:   number;
+    lastX:    number;
+    lastY:    number;
+    active:   boolean;
+    moved:    boolean;
+  }
+
+  const gesture: GestureState = {
+    startX: 0, startY: 0,
+    lastX:  0, lastY:  0,
+    active: false, moved: false,
+  };
+
+  const SWIPE_THRESHOLD_X = 60;  // px mínimo horizontal para cambiar carta
+  const SWIPE_THRESHOLD_Y = -50; // py mínimo vertical (negativo = arriba)
+  const TILT_MAX          = 12;  // grados máx de inclinación durante drag
+
+  activeCard.addEventListener('pointerdown', (e: PointerEvent) => {
+    gesture.startX = e.clientX;
+    gesture.startY = e.clientY;
+    gesture.lastX  = e.clientX;
+    gesture.lastY  = e.clientY;
+    gesture.active = true;
+    gesture.moved  = false;
+    activeCard.setPointerCapture(e.pointerId);
+    activeCard.style.transition = 'none';
+    // Ocultar hint al empezar a arrastrar
+    gestureHint.style.opacity = '0';
+  });
+
+  activeCard.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!gesture.active) return;
+    gesture.lastX = e.clientX;
+    gesture.lastY = e.clientY;
+
+    const dx = e.clientX - gesture.startX;
+    const dy = e.clientY - gesture.startY;
+
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) gesture.moved = true;
+
+    if (Math.abs(dx) > Math.abs(dy) && !prefersReduced) {
+      // Arrastre horizontal: tilt + translate
+      const tilt   = Math.min(TILT_MAX, Math.abs(dx) / 12) * Math.sign(dx);
+      const moveX  = Math.min(80, Math.abs(dx)) * Math.sign(dx);
+      activeCard.style.transform = `translateX(${moveX}px) rotate(${tilt}deg)`;
+    }
+  });
+
+  activeCard.addEventListener('pointerup', (e: PointerEvent) => {
+    if (!gesture.active) return;
+    gesture.active = false;
+
+    const dx = e.clientX - gesture.startX;
+    const dy = e.clientY - gesture.startY;
+
+    // Reset transform con transición suave
+    activeCard.style.transition = 'transform 280ms cubic-bezier(0.22,1,0.36,1)';
+    activeCard.style.transform  = 'translateX(0) rotate(0deg)';
+    gestureHint.style.opacity   = '';
+
+    if (!gesture.moved) {
+      // Tap sin movimiento → abrir sheet
+      openSheet();
+    } else if (Math.abs(dx) > Math.abs(dy * 1.5)) {
+      // Swipe horizontal dominante
+      if (dx < -SWIPE_THRESHOLD_X) next();
+      else if (dx > SWIPE_THRESHOLD_X) prev();
+    } else if (dy < SWIPE_THRESHOLD_Y && Math.abs(dy) > Math.abs(dx)) {
+      // Swipe arriba → detalle
+      openSheet();
+    }
+  });
+
+  activeCard.addEventListener('pointercancel', () => {
+    gesture.active = false;
+    activeCard.style.transition = 'transform 280ms cubic-bezier(0.22,1,0.36,1)';
+    activeCard.style.transform  = 'translateX(0) rotate(0deg)';
+    gestureHint.style.opacity   = '';
+  });
+
+  // ── Teclado en la carta ───────────────────────────────
+  activeCard.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); prev(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openSheet();
+    }
+  });
+
+  // ── Dots de navegación ────────────────────────────────
+  dots.forEach((dot, i) => {
+    dot.addEventListener('click', () => {
+      const dir = i > currentIndex ? 'left' : 'right';
+      goTo(i, dir);
+    });
+  });
+
+  // ── Swipe en el sheet para cerrarlo ───────────────────
+  let sheetSwipeStartY = 0;
+  sheet.addEventListener('pointerdown', (e: PointerEvent) => {
+    sheetSwipeStartY = e.clientY;
+  });
+  sheet.addEventListener('pointerup', (e: PointerEvent) => {
+    const dy = e.clientY - sheetSwipeStartY;
+    if (dy > 80) closeSheet(); // Swipe abajo para cerrar
+  });
+
+  // ── Init ──────────────────────────────────────────────
+  renderCard(PROJECTS[0]!, 0);
+</script>
+
+<style>
+  /* ── Deck root ───────────────────────────────── */
+  .deck-root {
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+  }
+
+  /* ── Counter ─────────────────────────────────── */
+  .deck-counter {
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    color: var(--color-amber-dim);
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    opacity: 0.7;
+    align-self: flex-end;
+    padding-right: 4px;
+  }
+
+  .counter-sep, .counter-total { opacity: 0.5; }
+
+  /* ── Stage (contiene las 3 cartas) ──────────── */
+  .deck-stage {
+    position: relative;
+    width: 100%;
+    height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── Cartas base ─────────────────────────────── */
+  .deck-card {
+    position: absolute;
+    width: calc(100% - 8px);
+    height: 240px;
+    border-radius: 4px;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-card);
+    overflow: hidden;
+    transform-origin: center bottom;
+  }
+
+  /* Cartas de fondo — apiladas con offset y rotación */
+  .deck-card--bg2 {
+    transform: rotate(-4deg) translateY(10px) scale(0.94);
+    opacity: 0.3;
+    border-color: rgba(255,179,71,0.07);
+    z-index: 1;
+  }
+
+  .deck-card--bg1 {
+    transform: rotate(-2deg) translateY(5px) scale(0.97);
+    opacity: 0.55;
+    border-color: rgba(255,179,71,0.12);
+    z-index: 2;
+  }
+
+  /* Carta activa */
+  .deck-card--active {
+    z-index: 3;
+    border-color: var(--color-border-hi);
+    box-shadow:
+      0 8px 32px rgba(0,0,0,0.4),
+      0 0 0 1px rgba(255,179,71,0.08);
+    cursor: grab;
+    touch-action: none; /* Necesario para Pointer Events en móvil */
+    will-change: transform;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+  }
+
+  .deck-card--active:active { cursor: grabbing; }
+
+  .deck-card--active:focus-visible {
+    outline: 1px solid var(--color-amber);
+    outline-offset: 3px;
+  }
+
+  /* Noise overlay en carta activa */
+  .card-noise {
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none;
+    opacity: 0.5;
+    z-index: 0;
+  }
+
+  /* ── Contenido de la carta ───────────────────── */
+  .card-content {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    padding: 18px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-order {
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    color: var(--color-amber-dim);
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  .card-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+
+  .stack-chip {
+    font-size: 0.56rem;
+    padding: 1px 6px;
+    border: 1px solid rgba(0,229,255,0.25);
+    border-radius: 1px;
+    color: var(--color-cyan);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    text-shadow: 0 0 6px rgba(0,229,255,0.4);
+  }
+
+  .card-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .card-title {
+    font-size: 1.15rem;
+    color: var(--color-amber);
+    text-shadow: var(--glow-amber);
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+  }
+
+  .card-tagline {
+    font-size: 0.7rem;
+    color: var(--color-amber-dim);
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+  }
+
+  .card-result {
+    font-size: 0.68rem;
+    color: var(--color-amber-dim);
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+    letter-spacing: 0.02em;
+  }
+
+  /* ── Gesture hint ────────────────────────────── */
+  .card-gesture-hint {
+    position: absolute;
+    bottom: 10px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-size: 0.56rem;
+    color: var(--color-amber-dim);
+    opacity: 0.4;
+    pointer-events: none;
+    transition: opacity var(--dur-mid) ease;
+    letter-spacing: 0.08em;
+    animation: hint-breathe 3s ease-in-out infinite;
+  }
+
+  @keyframes hint-breathe {
+    0%, 100% { opacity: 0.4; }
+    50%       { opacity: 0.65; }
+  }
+
+  /* ── Dots ────────────────────────────────────── */
+  .deck-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .deck-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    border: none;
+    background: var(--color-border-hi);
+    cursor: pointer;
+    padding: 0;
+    transition:
+      background var(--dur-fast) ease,
+      transform  var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .deck-dot:hover {
+    background: var(--color-amber-dim);
+    transform: scale(1.3);
+  }
+
+  .deck-dot.is-active {
+    background: var(--color-amber);
+    transform: scale(1.5);
+    box-shadow: var(--glow-amber);
+  }
+
+  .swipe-up-hint {
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    color: var(--color-amber-dim);
+    opacity: 0.35;
+    margin: 0;
+  }
+
+  /* ── Detail Sheet ────────────────────────────── */
+  .detail-sheet {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-height: 85vh;
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border-hi);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    z-index: 2000;
+    transform: translateY(100%);
+    transition: transform 340ms cubic-bezier(0.22,1,0.36,1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    box-shadow: 0 -8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,179,71,0.1);
+    /* Safe area bottom */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .detail-sheet.is-open {
+    transform: translateY(0);
+  }
+
+  .sheet-handle {
+    width: 36px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-border-hi);
+    margin: 12px auto 0;
+    opacity: 0.6;
+  }
+
+  .sheet-content {
+    padding: 16px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .sheet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sheet-title {
+    font-size: 1.2rem;
+    color: var(--color-amber);
+    text-shadow: var(--glow-amber);
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+  }
+
+  .sheet-tagline {
+    font-size: 0.72rem;
+    color: var(--color-amber-dim);
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+
+  .sheet-close {
+    background: transparent;
+    border: 1px solid var(--color-border);
+    color: var(--color-amber-dim);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: var(--border-r);
+    flex-shrink: 0;
+    transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sheet-close:hover {
+    color: var(--color-amber);
+    border-color: var(--color-border-hi);
+  }
+
+  .sheet-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .sheet-bullets {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sheet-bullet {
+    font-size: 0.75rem;
+    color: var(--color-amber-dim);
+    line-height: 1.55;
+    display: flex;
+    gap: 8px;
+    letter-spacing: 0.02em;
+  }
+
+  .sheet-bullet > span:first-child {
+    color: var(--color-amber);
+    flex-shrink: 0;
+    opacity: 0.6;
+  }
+
+  .sheet-result {
+    font-size: 0.72rem;
+    color: var(--color-amber);
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-left: 2px solid var(--color-amber);
+    background: rgba(255,179,71,0.04);
+    letter-spacing: 0.03em;
+    border-radius: 0 var(--border-r) var(--border-r) 0;
+  }
+
+  .sheet-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--color-border-hi);
+    color: var(--color-amber);
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    border-radius: var(--border-r);
+    transition:
+      box-shadow var(--dur-mid) ease,
+      background var(--dur-fast) ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sheet-cta:hover {
+    box-shadow: var(--glow-amber);
+    background: rgba(255,179,71,0.05);
+  }
+
+  /* ── Backdrop ────────────────────────────────── */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6,8,14,0.75);
+    z-index: 1999;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms ease;
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+
+  .sheet-backdrop.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* ── Reduced motion ──────────────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .detail-sheet        { transition: none; }
+    .sheet-backdrop      { transition: none; }
+    .deck-dot            { transition: none; }
+    .card-gesture-hint   { animation: none; opacity: 0.4; }
+  }
+</style>

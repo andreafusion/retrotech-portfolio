@@ -1,0 +1,82 @@
+---
+// /src/components/scenes/SceneProjects.astro
+// Escena envoltorio para el deck de proyectos.
+// Responsabilidades:
+//   - Header estático (SSG, cero JS)
+//   - Incluye la isla ProjectsDeck con client:load
+//   - CSS del fondo reactivo: lee --project-gradient que la isla actualiza
+//
+// Separar escena de isla permite que el header se renderice en el servidor
+// y solo el deck se hidrate en el cliente.
+
+import { PROJECTS } from '@/data/projects';
+import ProjectsDeck from '@/islands/ProjectsDeck.astro';
+---
+
+<!-- Fondo reactivo: la isla escribe --project-gradient en este elemento -->
+<div class="projects-bg" id="projects-bg" aria-hidden="true"></div>
+
+<div class="scene-content projects-content">
+
+  <header class="scene-header">
+    <span class="tag">03 / PROYECTOS</span>
+    <h2 class="section-title">
+      Trabajo<br/>
+      <em class="text-amber glow-amber">real.</em>
+    </h2>
+  </header>
+
+  <!-- Isla: client:load para hidratar lo antes posible -->
+  <ProjectsDeck projects={PROJECTS} client:load />
+
+</div>
+
+<style>
+  /* ── Fondo reactivo ──────────────────────────── */
+  /*
+    La isla ProjectsDeck actualiza --project-gradient
+    en #scene-projects via style.setProperty().
+    Este pseudo-elemento lo aplica interpolando con una
+    transición CSS — sin recalcular layout.
+  */
+  :global(#scene-projects) {
+    --project-gradient: radial-gradient(
+      ellipse 80% 60% at 20% 50%,
+      rgba(255,179,71,0.08) 0%,
+      transparent 70%
+    );
+    transition: --project-gradient 600ms ease;
+  }
+
+  .projects-bg {
+    position: absolute;
+    inset: 0;
+    background: var(--project-gradient);
+    transition: background 600ms ease;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Layout ──────────────────────────────────── */
+  .projects-content {
+    position: relative;
+    z-index: 1;
+    width: min(95%, 420px);
+    gap: 1.5rem;
+    align-items: center;
+  }
+
+  .scene-header {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .section-title {
+    font-size: clamp(1.6rem, 5vw, 2.8rem);
+    line-height: 1.15;
+  }
+
+  .section-title em { font-style: normal; }
+</style>
