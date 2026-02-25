@@ -1,0 +1,229 @@
+---
+// /src/components/scenes/SceneHeroPlaceholder.astro
+// Phase 1 dummy hero — full interactive Hero built in Phase 3.
+// Shows: name, tagline, amber orb visual, CTA button.
+---
+
+<div class="scene-content hero-content">
+
+  <!-- Status bar (console flavor) -->
+  <div class="status-bar">
+    <span class="tag">INIT</span>
+    <span class="status-text">SYSTEM READY_</span>
+  </div>
+
+  <!-- Orb — interactive version comes in Phase 3 -->
+  <div class="orb-wrapper" aria-hidden="true">
+    <div class="orb">
+      <div class="orb-core"></div>
+      <div class="orb-ring orb-ring--1"></div>
+      <div class="orb-ring orb-ring--2"></div>
+    </div>
+  </div>
+
+  <!-- Identity -->
+  <div class="hero-text">
+    <h1 class="hero-name glow-amber">Tu Nombre<span class="cursor"></span></h1>
+    <p class="hero-tagline">Construyo interfaces que se sienten vivas.</p>
+  </div>
+
+  <!-- CTA -->
+  <button class="btn-enter" id="btn-enter" aria-label="Entrar al portfolio">
+    <span class="btn-enter__label">[ ENTRAR ]</span>
+    <span class="btn-enter__sub">scroll to explore</span>
+  </button>
+
+</div>
+
+<style>
+  .hero-content {
+    align-items: center;
+    text-align: center;
+    gap: 2rem;
+  }
+
+  /* ── Status bar ─────────────────────────────── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    opacity: 0.7;
+  }
+
+  .status-text {
+    color: var(--color-amber-dim);
+    animation: blink-cursor 1.1s step-end infinite;
+  }
+
+  @keyframes blink-cursor {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.3; }
+  }
+
+  /* ── Orb ──────────────────────────────────────── */
+  .orb-wrapper {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .orb {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .orb-core {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 35% 35%,
+      var(--color-amber-glow),
+      var(--color-amber) 40%,
+      var(--color-amber-dim) 100%
+    );
+    box-shadow:
+      0 0 16px rgba(255, 179, 71, 0.8),
+      0 0 40px rgba(255, 179, 71, 0.4),
+      0 0 80px rgba(255, 179, 71, 0.15);
+    animation: orb-pulse 3s ease-in-out infinite;
+    position: relative;
+    z-index: 2;
+  }
+
+  .orb-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid var(--color-border-hi);
+    animation: ring-expand 3s ease-in-out infinite;
+  }
+
+  .orb-ring--1 {
+    width: 70px;
+    height: 70px;
+    animation-delay: -0.5s;
+    opacity: 0.5;
+  }
+
+  .orb-ring--2 {
+    width: 110px;
+    height: 110px;
+    animation-delay: -1.2s;
+    opacity: 0.25;
+    border-color: var(--color-border);
+  }
+
+  @keyframes orb-pulse {
+    0%, 100% {
+      transform: scale(1);
+      box-shadow:
+        0 0 16px rgba(255, 179, 71, 0.8),
+        0 0 40px rgba(255, 179, 71, 0.4),
+        0 0 80px rgba(255, 179, 71, 0.15);
+    }
+    50% {
+      transform: scale(1.06);
+      box-shadow:
+        0 0 24px rgba(255, 179, 71, 0.9),
+        0 0 60px rgba(255, 179, 71, 0.5),
+        0 0 120px rgba(255, 179, 71, 0.2);
+    }
+  }
+
+  @keyframes ring-expand {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50%       { transform: scale(1.05); opacity: 0.8; }
+  }
+
+  /* ── Hero text ────────────────────────────────── */
+  .hero-name {
+    font-size: clamp(1.8rem, 6vw, 3.2rem);
+    margin-bottom: 0.4rem;
+  }
+
+  .hero-tagline {
+    font-size: clamp(0.8rem, 2.5vw, 1rem);
+    color: var(--color-amber-dim);
+    letter-spacing: 0.06em;
+    max-width: 32ch;
+  }
+
+  /* ── CTA Button ────────────────────────────────── */
+  .btn-enter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: 1px solid var(--color-border-hi);
+    color: var(--color-amber);
+    font-family: var(--font-display);
+    cursor: pointer;
+    padding: 12px 32px;
+    border-radius: var(--border-r);
+    transition:
+      box-shadow var(--dur-mid) ease,
+      border-color var(--dur-fast) ease,
+      transform var(--dur-fast) ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-enter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 179, 71, 0.08) 0%,
+      transparent 60%
+    );
+    opacity: 0;
+    transition: opacity var(--dur-mid) ease;
+  }
+
+  .btn-enter:hover::before,
+  .btn-enter:focus-visible::before {
+    opacity: 1;
+  }
+
+  .btn-enter:hover,
+  .btn-enter:focus-visible {
+    box-shadow: var(--glow-amber);
+    border-color: var(--color-amber);
+  }
+
+  .btn-enter:active {
+    transform: scale(0.97);
+  }
+
+  .btn-enter__label {
+    font-size: clamp(0.85rem, 2.5vw, 1rem);
+    letter-spacing: 0.18em;
+  }
+
+  .btn-enter__sub {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    opacity: 0.4;
+    text-transform: uppercase;
+  }
+
+  /* ── Reduced motion overrides ─────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .orb-core,
+    .orb-ring,
+    .status-text {
+      animation: none;
+    }
+  }
+</style>

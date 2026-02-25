@@ -1,0 +1,214 @@
+---
+// /src/components/SceneScrollIndicator.astro
+// Indicador de escena activa: dots verticales fijos a la derecha.
+// Usa IntersectionObserver (vanilla) para detectar la escena visible.
+// Clic en dot → scrollIntoView smooth.
+// Sin librerías. Script bundled por Astro (no is:inline para treeshaking).
+
+import { SCENES } from '@/data/scenes';
+---
+
+<nav
+  class="scroll-indicator"
+  aria-label="Navegación por escenas"
+  id="scroll-indicator"
+>
+  <ul class="indicator-list" role="list">
+    {SCENES.map((scene) => (
+      <li class="indicator-item">
+        <a
+          href={`#${scene.id}`}
+          class="indicator-dot"
+          data-target={scene.id}
+          aria-label={`Ir a escena: ${scene.label}`}
+          title={`${scene.order} — ${scene.label}`}
+        >
+          <span class="dot-inner" aria-hidden="true"></span>
+          <span class="dot-label" aria-hidden="true">{scene.label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+
+  <!-- Counter: 01 / 07 -->
+  <div class="indicator-counter" aria-live="polite" aria-atomic="true">
+    <span id="scene-current">01</span>
+    <span class="counter-sep">/</span>
+    <span class="counter-total">{String(SCENES.length).padStart(2, '0')}</span>
+  </div>
+</nav>
+
+<script>
+  // IntersectionObserver para detectar la escena activa.
+  // threshold 0.45: la escena debe ocupar casi la mitad del viewport.
+  // Sin dependencias. Respeta prefers-reduced-motion (solo desactiva scroll smooth).
+
+  const dots = document.querySelectorAll<HTMLAnchorElement>('.indicator-dot');
+  const counter = document.getElementById('scene-current');
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Map sceneId → dot element for O(1) lookup
+  const dotMap = new Map<string, HTMLAnchorElement>();
+  dots.forEach((dot) => {
+    const target = dot.dataset['target'];
+    if (target) dotMap.set(target, dot);
+  });
+
+  function setActive(sceneId: string, orderIndex: number): void {
+    dotMap.forEach((dot) => dot.classList.remove('is-active'));
+    const activeDot = dotMap.get(sceneId);
+    if (activeDot) activeDot.classList.add('is-active');
+    if (counter) counter.textContent = String(orderIndex + 1).padStart(2, '0');
+  }
+
+  // Observe all scenes
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const id = entry.target.id;
+          const idx = Array.from(dotMap.keys()).indexOf(id);
+          if (idx !== -1) setActive(id, idx);
+        }
+      });
+    },
+    { threshold: 0.45, rootMargin: '0px' }
+  );
+
+  document.querySelectorAll<HTMLElement>('[data-scene]').forEach((scene) => {
+    observer.observe(scene);
+  });
+
+  // Smooth scroll on dot click
+  dots.forEach((dot) => {
+    dot.addEventListener('click', (e) => {
+      e.preventDefault();
+      const targetId = dot.dataset['target'];
+      if (!targetId) return;
+      const target = document.getElementById(targetId);
+      if (target) {
+        target.scrollIntoView({
+          behavior: prefersReduced ? 'instant' : 'smooth',
+          block: 'start',
+        });
+      }
+    });
+  });
+
+  // Init: mark first scene active
+  setActive('scene-hero', 0);
+</script>
+
+<style>
+  /* ── Position: fixed, right side, vertically centered ── */
+  .scroll-indicator {
+    position: fixed;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    /* Hide on very small height (landscape phones) */
+    @media (max-height: 400px) { display: none; }
+  }
+
+  .indicator-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+  }
+
+  /* ── Dot ── */
+  .indicator-dot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    /* Label hidden by default, shown on hover */
+    flex-direction: row-reverse; /* label left of dot */
+  }
+
+  .dot-inner {
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-border-hi);
+    transition:
+      background var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease,
+      transform var(--dur-fast) ease;
+    flex-shrink: 0;
+  }
+
+  .dot-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-amber-dim);
+    opacity: 0;
+    transform: translateX(4px);
+    transition:
+      opacity var(--dur-mid) ease,
+      transform var(--dur-mid) ease;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* Active state */
+  .indicator-dot.is-active .dot-inner {
+    background: var(--color-amber);
+    box-shadow: var(--glow-amber);
+    transform: scale(1.4);
+  }
+
+  /* Hover: show label + highlight dot */
+  .indicator-dot:hover .dot-inner,
+  .indicator-dot:focus-visible .dot-inner {
+    background: var(--color-amber);
+    transform: scale(1.2);
+  }
+
+  .indicator-dot:hover .dot-label,
+  .indicator-dot:focus-visible .dot-label {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  /* ── Counter ── */
+  .indicator-counter {
+    font-size: 0.55rem;
+    letter-spacing: 0.1em;
+    color: var(--color-amber-dim);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    margin-top: 4px;
+    opacity: 0.6;
+  }
+
+  .counter-sep {
+    opacity: 0.4;
+  }
+
+  .counter-total {
+    opacity: 0.4;
+  }
+
+  /* On mobile: hide labels always (too cramped) */
+  @media (max-width: 480px) {
+    .dot-label { display: none; }
+    .scroll-indicator { right: 8px; gap: 6px; }
+    .indicator-list { gap: 8px; }
+    .dot-inner { width: 5px; height: 5px; }
+    .indicator-counter { display: none; }
+  }
+</style>

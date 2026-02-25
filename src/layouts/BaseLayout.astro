@@ -1,0 +1,228 @@
+---
+// /src/layouts/BaseLayout.astro
+// Layout base para todas las páginas.
+// FIX FASE 2: CSS importado en frontmatter con import '@/styles/global.css'
+// — no con <link href="/styles/...">, que requeriría el archivo en /public.
+// En Astro, imports de CSS en el frontmatter son procesados, optimizados
+// e inyectados como <link> en el <head> del HTML final.
+
+import '@/styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Pocket Playground — Portfolio Lab',
+  description = 'Frontend engineer crafting fast, expressive digital experiences.',
+} = Astro.props;
+
+const canonicalURL = new URL(
+  Astro.url.pathname,
+  Astro.site ?? 'https://example.com'
+);
+---
+
+<!DOCTYPE html>
+<html lang="es" class="crt-active">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#0a0c12" />
+
+  <link rel="canonical" href={canonicalURL} />
+
+  <meta property="og:title"       content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:type"        content="website" />
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!--
+    Share Tech Mono — monospace con carácter, ~6 kb woff2 subset.
+    preconnect reduce latencia DNS de Google Fonts.
+    display=swap: texto visible inmediatamente con fallback, sin FOIT.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap"
+  />
+
+  <title>{title}</title>
+</head>
+
+<body>
+
+  <!-- ── CRT Overlay ──────────────────────────────────────
+       Elemento fixed único. No recalcula layout al scrollear.
+       Scanlines: repeating-linear-gradient en CSS.
+       Grain: SVG feTurbulence inline (0 peticiones HTTP extra).
+  ─────────────────────────────────────────────────────── -->
+  <div id="crt-overlay" aria-hidden="true"></div>
+
+  <!-- Filtro SVG de grano — referenciado por CSS `filter: url(#crt-grain)` -->
+  <svg
+    aria-hidden="true"
+    style="position:absolute;width:0;height:0;overflow:hidden"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <defs>
+      <filter
+        id="crt-grain"
+        x="0%" y="0%" width="100%" height="100%"
+        color-interpolation-filters="sRGB"
+      >
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.72"
+          numOctaves="4"
+          stitchTiles="stitch"
+          result="noise"
+        />
+        <feColorMatrix
+          type="saturate" values="0"
+          in="noise" result="grayNoise"
+        />
+        <feBlend
+          in="SourceGraphic" in2="grayNoise"
+          mode="screen" result="blend"
+        />
+        <feComponentTransfer in="blend">
+          <feFuncA type="linear" slope="0.08" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Contenido de la página -->
+  <slot />
+
+  <!-- ── HUD Controls ─────────────────────────────────── -->
+  <div class="hud-controls" aria-label="Controles de pantalla">
+    <button
+      id="btn-crt"
+      class="hud-btn"
+      aria-pressed="true"
+      title="Activar/desactivar efecto CRT"
+    >
+      <span aria-hidden="true">◉</span>
+      <span class="sr-only">Efecto CRT</span>
+      <span class="hud-label">CRT</span>
+    </button>
+
+    <button
+      id="btn-sound"
+      class="hud-btn"
+      aria-pressed="false"
+      title="Sonido desactivado por defecto"
+    >
+      <span aria-hidden="true">♪</span>
+      <span class="sr-only">Sonido</span>
+      <span class="hud-label">SFX</span>
+    </button>
+  </div>
+
+</body>
+</html>
+
+<!--
+  is:inline → no pasa por el bundler.
+  Justificado: <20 líneas de toggle puro, sin imports ni dependencias.
+-->
+<script is:inline>
+  (function () {
+    'use strict';
+
+    /* ── CRT Toggle ── */
+    var html    = document.documentElement;
+    var btnCRT  = document.getElementById('btn-crt');
+    var CRT_KEY = 'pp-crt';
+
+    if (localStorage.getItem(CRT_KEY) === 'off') {
+      html.classList.remove('crt-active');
+      if (btnCRT) btnCRT.setAttribute('aria-pressed', 'false');
+    }
+
+    if (btnCRT) {
+      btnCRT.addEventListener('click', function () {
+        var isOn = html.classList.toggle('crt-active');
+        btnCRT.setAttribute('aria-pressed', String(isOn));
+        localStorage.setItem(CRT_KEY, isOn ? 'on' : 'off');
+      });
+    }
+
+    /* ── Sound Toggle (stub — Fase 6) ── */
+    var btnSound = document.getElementById('btn-sound');
+    var soundOn  = false;
+
+    if (btnSound) {
+      btnSound.addEventListener('click', function () {
+        soundOn = !soundOn;
+        btnSound.setAttribute('aria-pressed', String(soundOn));
+        window.dispatchEvent(
+          new CustomEvent('pp:sound', { detail: { on: soundOn } })
+        );
+      });
+    }
+  })();
+</script>
+
+<style>
+  .hud-controls {
+    position: fixed;
+    bottom: max(env(safe-area-inset-bottom), 16px);
+    right: 16px;
+    display: flex;
+    gap: 8px;
+    z-index: 1000;
+  }
+
+  .hud-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: rgba(10, 12, 18, 0.85);
+    border: 1px solid var(--color-border);
+    color: var(--color-amber-dim);
+    font-family: var(--font-display);
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    padding: 6px 8px;
+    cursor: pointer;
+    border-radius: var(--border-r);
+    transition:
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .hud-btn > span[aria-hidden] {
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+
+  .hud-btn .hud-label {
+    font-size: 0.55rem;
+    opacity: 0.6;
+  }
+
+  .hud-btn[aria-pressed="true"] {
+    color: var(--color-amber);
+    border-color: var(--color-border-hi);
+    box-shadow: var(--glow-amber);
+  }
+
+  .hud-btn:hover,
+  .hud-btn:focus-visible {
+    color: var(--color-amber);
+    border-color: var(--color-border-hi);
+  }
+</style>

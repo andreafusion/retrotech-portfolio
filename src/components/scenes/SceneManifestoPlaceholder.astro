@@ -1,0 +1,63 @@
+---
+// /src/components/scenes/SceneManifestoPlaceholder.astro
+// Texto cinético: 5 frases que entran al viewport con IntersectionObserver.
+---
+
+<div class="scene-content manifesto-content">
+  <div class="scene-header">
+    <span class="tag">06 / MANIFIESTO</span>
+  </div>
+  <div class="manifesto-lines" aria-label="Manifiesto profesional">
+    <p class="manifesto-line line-reveal" style="--delay:0ms">
+      <span class="line-prefix" aria-hidden="true">&gt;</span>
+      Diseño para que se entienda.
+    </p>
+    <p class="manifesto-line line-reveal" style="--delay:100ms">
+      <span class="line-prefix" aria-hidden="true">&gt;</span>
+      Animo para que se sienta.
+    </p>
+    <p class="manifesto-line line-reveal" style="--delay:200ms">
+      <span class="line-prefix" aria-hidden="true">&gt;</span>
+      Optimizo para que vuele.
+    </p>
+    <p class="manifesto-line line-reveal" style="--delay:300ms">
+      <span class="line-prefix" aria-hidden="true">&gt;</span>
+      El código es una herramienta.
+    </p>
+    <p class="manifesto-line line-reveal line-accent" style="--delay:400ms">
+      <span class="line-prefix" aria-hidden="true">&gt;</span>
+      Las personas, el objetivo.
+    </p>
+  </div>
+</div>
+
+<script>
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          (entry.target as HTMLElement).classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.3 }
+  );
+  document.querySelectorAll('.line-reveal').forEach((el) => { revealObserver.observe(el); });
+</script>
+
+<style>
+  .manifesto-content { width: min(95%, 580px); gap: 2.5rem; }
+  .scene-header { display: flex; flex-direction: column; gap: 0.5rem; }
+  .manifesto-lines { display: flex; flex-direction: column; gap: 1.2rem; }
+  .manifesto-line {
+    font-size: clamp(1.1rem, 3.5vw, 1.6rem); letter-spacing: 0.04em;
+    color: var(--color-amber); display: flex; align-items: baseline; gap: 0.6em; line-height: 1.3;
+  }
+  .manifesto-line:nth-child(even) { color: var(--color-amber-glow); }
+  .manifesto-line.line-accent { color: var(--color-cyan); text-shadow: var(--glow-cyan); }
+  .line-prefix { color: var(--color-amber-dim); font-size: 0.8em; flex-shrink: 0; }
+  .line-reveal { opacity: 0; transform: translateX(-12px); transition: opacity var(--dur-slow) ease var(--delay, 0ms), transform var(--dur-slow) var(--ease-out) var(--delay, 0ms); }
+  .line-reveal.is-visible { opacity: 1; transform: translateX(0); }
+  @media (prefers-reduced-motion: reduce) { .line-reveal { opacity: 1; transform: none; transition: none; } }
+</style>

@@ -1,0 +1,333 @@
+---
+// /src/components/scenes/SceneAbout.astro
+// "Quién soy en 3 golpes" — cards con entrada animada en viewport.
+//
+// Animación: IntersectionObserver añade .is-visible a cada card.
+// Stagger: --delay CSS custom property por card (0, 120, 240ms).
+// Sin librerías. Reduced motion: cards visibles de inmediato, sin anim.
+
+interface Card {
+  icon:    string;
+  title:   string;
+  body:    string;
+  accent:  'cyan' | 'amber' | 'magenta';
+  delay:   number;
+}
+
+const CARDS: Card[] = [
+  {
+    icon:   '⬡',
+    title:  'Construyo',
+    body:   'Interfaces rápidas y naturales. Performance no es opcional: es parte del diseño.',
+    accent: 'cyan',
+    delay:  0,
+  },
+  {
+    icon:   '◈',
+    title:  'Pienso',
+    body:   'Cada decisión técnica tiene un "por qué" de UX detrás. El código sirve a las personas.',
+    accent: 'amber',
+    delay:  120,
+  },
+  {
+    icon:   '◉',
+    title:  'Entrego',
+    body:   'Sin excusas. Proyectos reales, métricas reales, impacto medible.',
+    accent: 'magenta',
+    delay:  240,
+  },
+] as const;
+---
+
+<div class="scene-content about-content">
+
+  <header class="scene-header">
+    <span class="tag">04 / SOBRE MÍ</span>
+    <h2 class="section-title">
+      Tres<br/>
+      <em class="text-amber glow-amber">golpes.</em>
+    </h2>
+  </header>
+
+  <div class="cards-grid" role="list" aria-label="Quién soy">
+    {CARDS.map((card) => (
+      <article
+        class={`about-card about-card--${card.accent} card-reveal`}
+        style={`--delay: ${card.delay}ms`}
+        role="listitem"
+        aria-label={card.title}
+      >
+        <!-- Fondo glow de acento (sutil) -->
+        <div class="card-glow" aria-hidden="true"></div>
+
+        <div class="card-icon" aria-hidden="true">{card.icon}</div>
+        <h3 class="card-title">{card.title}</h3>
+        <p class="card-body">{card.body}</p>
+
+        <!-- Línea de acento inferior -->
+        <div class="card-accent-line" aria-hidden="true"></div>
+      </article>
+    ))}
+  </div>
+
+  <!-- Firma breve -->
+  <footer class="about-footer" aria-label="Descripción breve">
+    <p class="about-bio">
+      <span class="text-dim">›</span>
+      Frontend engineer con foco en experiencias
+      <span class="text-amber">móviles rápidas</span> y
+      <span class="text-amber">código limpio</span>.
+    </p>
+    <div class="about-stats" aria-label="Datos rápidos">
+      <span class="stat">
+        <span class="stat-value text-amber">5+</span>
+        <span class="stat-label text-dim">años</span>
+      </span>
+      <span class="stat-sep" aria-hidden="true">//</span>
+      <span class="stat">
+        <span class="stat-value text-amber">20+</span>
+        <span class="stat-label text-dim">proyectos</span>
+      </span>
+      <span class="stat-sep" aria-hidden="true">//</span>
+      <span class="stat">
+        <span class="stat-value text-cyan">90+</span>
+        <span class="stat-label text-dim">lighthouse</span>
+      </span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  // IntersectionObserver para las cards.
+  // threshold 0.15: se activa en cuanto asoma una parte de la card.
+  // unobserve tras activar: sin watcher activo permanente.
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          (entry.target as HTMLElement).classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.15 }
+  );
+
+  document.querySelectorAll<HTMLElement>('.card-reveal').forEach((el) => {
+    observer.observe(el);
+  });
+</script>
+
+<style>
+  /* ── Layout ──────────────────────────────────── */
+  .about-content {
+    width: min(95%, 700px);
+    gap: 2.5rem;
+  }
+
+  .scene-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .section-title {
+    font-size: clamp(1.6rem, 5vw, 2.8rem);
+    line-height: 1.15;
+  }
+
+  .section-title em { font-style: normal; }
+
+  /* ── Cards grid ──────────────────────────────── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    /* En desktop puede ser 3 columnas */
+    @media (min-width: 600px) {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  /* ── Reveal animation ────────────────────────── */
+  .card-reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity   var(--dur-slow) ease var(--delay, 0ms),
+      transform var(--dur-slow) var(--ease-out) var(--delay, 0ms);
+  }
+
+  .card-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── Card base ───────────────────────────────── */
+  .about-card {
+    position: relative;
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-r);
+    padding: 20px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+    transition:
+      border-color var(--dur-fast) ease,
+      transform    var(--dur-fast) ease;
+  }
+
+  .about-card:hover {
+    transform: translateY(-3px);
+  }
+
+  /* ── Acento top border ───────────────────────── */
+  .about-card--cyan    { border-top: 1px solid rgba(0, 229, 255, 0.4); }
+  .about-card--amber   { border-top: 1px solid rgba(255, 179, 71, 0.4); }
+  .about-card--magenta { border-top: 1px solid rgba(255, 45, 120, 0.4); }
+
+  /* ── Glow de fondo (pseudo-radial) ──────────── */
+  .card-glow {
+    position: absolute;
+    top: -20px;
+    left: -20px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    opacity: 0.04;
+    transition: opacity var(--dur-mid) ease;
+    pointer-events: none;
+  }
+
+  .about-card:hover .card-glow {
+    opacity: 0.09;
+  }
+
+  .about-card--cyan    .card-glow { background: var(--color-cyan); }
+  .about-card--amber   .card-glow { background: var(--color-amber); }
+  .about-card--magenta .card-glow { background: var(--color-magenta); }
+
+  /* ── Icono ───────────────────────────────────── */
+  .card-icon {
+    font-size: 1.5rem;
+    line-height: 1;
+    transition: transform var(--dur-mid) var(--ease-out);
+  }
+
+  .about-card--cyan    .card-icon { color: var(--color-cyan);    text-shadow: var(--glow-cyan); }
+  .about-card--amber   .card-icon { color: var(--color-amber);   text-shadow: var(--glow-amber); }
+  .about-card--magenta .card-icon { color: var(--color-magenta); text-shadow: var(--glow-magenta); }
+
+  .about-card:hover .card-icon {
+    transform: scale(1.12) rotate(-5deg);
+  }
+
+  /* ── Texto ───────────────────────────────────── */
+  .card-title {
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+    color: var(--color-amber);
+  }
+
+  .card-body {
+    font-size: 0.73rem;
+    color: var(--color-amber-dim);
+    line-height: 1.6;
+    flex: 1;
+  }
+
+  /* ── Línea de acento inferior ────────────────── */
+  .card-accent-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform var(--dur-slow) var(--ease-out);
+  }
+
+  .about-card:hover .card-accent-line {
+    transform: scaleX(1);
+  }
+
+  .about-card--cyan    .card-accent-line { background: rgba(0, 229, 255, 0.35); }
+  .about-card--amber   .card-accent-line { background: rgba(255, 179, 71, 0.35); }
+  .about-card--magenta .card-accent-line { background: rgba(255, 45, 120, 0.35); }
+
+  /* ── Footer bio ──────────────────────────────── */
+  .about-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .about-bio {
+    font-size: 0.8rem;
+    color: var(--color-amber-dim);
+    letter-spacing: 0.03em;
+    line-height: 1.6;
+    max-width: 52ch;
+  }
+
+  /* ── Stats ───────────────────────────────────── */
+  .about-stats {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+  }
+
+  .stat-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .stat-sep {
+    color: var(--color-border-hi);
+    font-size: 0.75rem;
+    opacity: 0.5;
+  }
+
+  /* ── Mobile single column ────────────────────── */
+  @media (max-width: 420px) {
+    .cards-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ── Reduced motion ──────────────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .card-reveal {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+    .about-card,
+    .card-icon,
+    .card-accent-line,
+    .card-glow {
+      transition: none;
+    }
+  }
+</style>

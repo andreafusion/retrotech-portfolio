@@ -1,0 +1,292 @@
+/* ============================================================
+   POCKET PLAYGROUND — Global Styles
+   Retro Tech / Amber CRT design system
+   Pure CSS: chosen over Tailwind for full CRT pseudo-element
+   control, zero purge overhead, and custom @keyframes freedom.
+   ============================================================ */
+
+/* ---------- Design Tokens ---------- */
+:root {
+  /* Palette */
+  --color-bg:        #0a0c12;
+  --color-bg-deep:   #06080e;
+  --color-bg-card:   #0e1118;
+  --color-amber:     #ffb347;
+  --color-amber-dim: #c47a1a;
+  --color-amber-glow:#ffd580;
+  --color-cyan:      #00e5ff;
+  --color-magenta:   #ff2d78;
+  --color-border:    rgba(255, 179, 71, 0.18);
+  --color-border-hi: rgba(255, 179, 71, 0.45);
+
+  /* Typography */
+  --font-display: 'Share Tech Mono', 'Courier New', monospace;
+  --font-body:    'Share Tech Mono', 'Courier New', monospace;
+
+  /* Sizing */
+  --scene-h: 100svh;  /* svh = small viewport height, better on mobile */
+  --border-r: 2px;
+
+  /* Glow */
+  --glow-amber: 0 0 8px rgba(255, 179, 71, 0.6),
+                0 0 20px rgba(255, 179, 71, 0.3),
+                0 0 40px rgba(255, 179, 71, 0.1);
+  --glow-cyan:  0 0 8px rgba(0, 229, 255, 0.6),
+                0 0 20px rgba(0, 229, 255, 0.3);
+  --glow-magenta: 0 0 8px rgba(255, 45, 120, 0.6),
+                  0 0 20px rgba(255, 45, 120, 0.3);
+
+  /* Motion */
+  --dur-fast:   120ms;
+  --dur-mid:    280ms;
+  --dur-slow:   500ms;
+  --ease-out:   cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in:    cubic-bezier(0.64, 0, 0.78, 0);
+}
+
+/* ---------- Reset ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+  /* Soft scroll snap at root level */
+  scroll-snap-type: y proximity;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-amber);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  overflow-x: hidden;
+  /* Prevent text selection flash on rapid taps */
+  -webkit-user-select: none;
+  user-select: none;
+  /* Allow selection for copy-able text */
+  &:where(p, span, a, code) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* ---------- Typography ---------- */
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 400; /* monospace weight stays consistent */
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+a {
+  color: var(--color-amber);
+  text-decoration: none;
+  transition: color var(--dur-fast) ease,
+              text-shadow var(--dur-fast) ease;
+}
+
+a:hover, a:focus-visible {
+  color: var(--color-amber-glow);
+  text-shadow: var(--glow-amber);
+}
+
+/* ---------- Focus visible (a11y) ---------- */
+:focus-visible {
+  outline: 1px solid var(--color-amber);
+  outline-offset: 3px;
+  box-shadow: var(--glow-amber);
+  border-radius: var(--border-r);
+}
+
+/* ---------- CRT Layer (overlay pseudo) ---------- */
+/*
+  Applied via .crt-active class on <html>.
+  The #crt-overlay element handles scanlines + grain.
+  Kept as a single fixed element to avoid repaints on scroll.
+*/
+#crt-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  /* Scanlines via repeating-linear-gradient */
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 2px,
+      rgba(0, 0, 0, 0.08) 2px,
+      rgba(0, 0, 0, 0.08) 4px
+    );
+  /* Vignette */
+  mask-image: radial-gradient(
+    ellipse 90% 90% at 50% 50%,
+    black 60%,
+    transparent 100%
+  );
+  /* Grain via SVG filter — zero extra HTTP requests */
+  filter: url(#crt-grain);
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
+
+html.crt-active #crt-overlay {
+  display: block;
+}
+
+/* Flicker animation (very subtle) */
+html.crt-active #crt-overlay {
+  animation: crt-flicker 8s infinite;
+}
+
+@keyframes crt-flicker {
+  0%, 95%, 100% { opacity: 0.45; }
+  96%            { opacity: 0.38; }
+  97%            { opacity: 0.45; }
+  98%            { opacity: 0.42; }
+}
+
+/* ---------- Glitch transition class ---------- */
+/*
+  Applied programmatically for 150ms only during scene transitions.
+  Uses clip-path slices on the body — no layout thrash.
+*/
+@keyframes glitch-clip {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0); }
+  20%  { clip-path: inset(20% 0 60% 0); transform: translateX(-2px); }
+  40%  { clip-path: inset(55% 0 30% 0); transform: translateX(2px); }
+  60%  { clip-path: inset(75% 0 10% 0); transform: translateX(-1px); }
+  100% { clip-path: inset(0 0 0 0);     transform: translateX(0); }
+}
+
+.glitch-transition::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: var(--color-magenta);
+  opacity: 0.06;
+  z-index: 9998;
+  animation: glitch-clip 150ms var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+/* ---------- Scene System ---------- */
+.scene {
+  min-height: var(--scene-h);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  scroll-snap-align: start;
+  /* GPU layer hint */
+  will-change: transform;
+  overflow: hidden;
+}
+
+/* Horizontal rule / divider */
+.scene + .scene::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: var(--color-border);
+}
+
+/* ---------- Utility classes ---------- */
+.text-amber    { color: var(--color-amber); }
+.text-dim      { color: var(--color-amber-dim); }
+.text-cyan     { color: var(--color-cyan); }
+.text-magenta  { color: var(--color-magenta); }
+
+.glow-amber    { text-shadow: var(--glow-amber); }
+.glow-cyan     { text-shadow: var(--glow-cyan); }
+
+.border-amber {
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-r);
+}
+
+.border-amber-hi {
+  border: 1px solid var(--color-border-hi);
+  box-shadow: inset 0 0 12px rgba(255, 179, 71, 0.05);
+}
+
+/* Pill / tag */
+.tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 1px;
+  color: var(--color-amber-dim);
+}
+
+/* Console cursor blink */
+.cursor::after {
+  content: '_';
+  animation: blink 1.1s step-end infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+/* Screen-reader only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  html.crt-active #crt-overlay {
+    animation: none;
+  }
+}
+
+/* ---------- Scrollbar styling ---------- */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-bg-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-amber-dim);
+  border-radius: 2px;
+}
+
+/* ---------- Selection ---------- */
+::selection {
+  background: rgba(255, 179, 71, 0.25);
+  color: var(--color-amber-glow);
+}

@@ -1,0 +1,63 @@
+---
+// /src/pages/index.astro
+// Página principal — ensambla las 7 escenas + indicador de scroll.
+// Fase 1: 2 escenas dummy
+// Fase 2: sistema completo de 7 escenas + SceneScrollIndicator
+
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import SceneWrapper from '@/components/SceneWrapper.astro';
+import SceneScrollIndicator from '@/components/SceneScrollIndicator.astro';
+
+// Escenas (placeholders — cada fase los sustituye por el componente real)
+import SceneHero                   from '@/components/scenes/SceneHero.astro';
+import SceneSkills                 from '@/components/scenes/SceneSkills.astro';
+import SceneProjectsPlaceholder    from '@/components/scenes/SceneProjectsPlaceholder.astro';
+import SceneAbout                  from '@/components/scenes/SceneAbout.astro';
+import SceneBugSquasherPlaceholder from '@/components/scenes/SceneBugSquasherPlaceholder.astro';
+import SceneManifestoPlaceholder   from '@/components/scenes/SceneManifestoPlaceholder.astro';
+import SceneContactPlaceholder     from '@/components/scenes/SceneContactPlaceholder.astro';
+---
+
+<BaseLayout
+  title="Pocket Playground — Portfolio Lab"
+  description="Frontend engineer crafting fast, expressive digital experiences."
+>
+  <!-- Indicador lateral de escena activa -->
+  <SceneScrollIndicator />
+
+  <!-- 01 · Hero Portal -->
+  <SceneWrapper id="scene-hero" label="Portal" variant="default">
+    <SceneHero />
+  </SceneWrapper>
+
+  <!-- 02 · Skills -->
+  <SceneWrapper id="scene-skills" label="Skills" variant="dark">
+    <SceneSkills />
+  </SceneWrapper>
+
+  <!-- 03 · Proyectos -->
+  <SceneWrapper id="scene-projects" label="Proyectos" variant="default">
+    <SceneProjectsPlaceholder />
+  </SceneWrapper>
+
+  <!-- 04 · Quién soy -->
+  <SceneWrapper id="scene-about" label="Quién soy" variant="dark">
+    <SceneAbout />
+  </SceneWrapper>
+
+  <!-- 05 · Demo / Bug Squasher -->
+  <SceneWrapper id="scene-bug" label="Demo" variant="default">
+    <SceneBugSquasherPlaceholder />
+  </SceneWrapper>
+
+  <!-- 06 · Manifiesto -->
+  <SceneWrapper id="scene-manifesto" label="Manifiesto" variant="dark">
+    <SceneManifestoPlaceholder />
+  </SceneWrapper>
+
+  <!-- 07 · Contacto -->
+  <SceneWrapper id="scene-contact" label="Contacto" variant="default">
+    <SceneContactPlaceholder />
+  </SceneWrapper>
+
+</BaseLayout>

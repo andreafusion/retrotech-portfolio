@@ -1,0 +1,57 @@
+---
+// /src/components/scenes/SceneBugSquasherPlaceholder.astro
+// Placeholder del micro-juego "Bug Squasher".
+// La isla interactiva con partículas se construye en Fase 6.
+---
+
+<div class="scene-content bug-content">
+  <div class="scene-header">
+    <span class="tag">05 / DEMO</span>
+    <h2 class="section-title">Una<br/><em class="glow-cyan">demo</em> de 6s.</h2>
+    <p class="section-sub">Aplasta el bug. Descubre el resultado.</p>
+  </div>
+
+  <div class="bug-arena" aria-label="Arena del micro-juego">
+    <div class="bug-target" aria-hidden="true">
+      <div class="bug-dot"></div>
+      <div class="bug-rings">
+        <div class="bug-ring bug-ring--1"></div>
+        <div class="bug-ring bug-ring--2"></div>
+      </div>
+      <span class="bug-label">TAP</span>
+    </div>
+    <div class="arena-placeholder-label" aria-hidden="true">
+      <span>[ ISLA INTERACTIVA — FASE 6 ]</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .bug-content { width: min(95%, 420px); gap: 2rem; align-items: center; }
+  .scene-header { width: 100%; display: flex; flex-direction: column; gap: 0.5rem; }
+  .section-title { font-size: clamp(1.6rem, 5vw, 2.8rem); line-height: 1.15; }
+  .section-title em { font-style: normal; }
+  .section-sub { font-size: 0.68rem; color: var(--color-amber-dim); letter-spacing: 0.06em; }
+  .bug-arena {
+    position: relative; width: 100%; height: 220px;
+    border: 1px solid var(--color-border); border-radius: var(--border-r);
+    background: var(--color-bg-deep); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bug-target { position: relative; display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .bug-dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--color-cyan); box-shadow: var(--glow-cyan);
+    animation: bug-idle 2s ease-in-out infinite;
+    z-index: 2; position: relative;
+  }
+  .bug-rings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .bug-ring { position: absolute; border-radius: 50%; border: 1px solid var(--color-cyan); animation: bug-ring-out 2s ease-out infinite; }
+  .bug-ring--1 { width: 36px; height: 36px; opacity: 0.4; }
+  .bug-ring--2 { width: 56px; height: 56px; opacity: 0.2; animation-delay: -0.5s; }
+  .bug-label { position: absolute; bottom: -24px; font-size: 0.6rem; letter-spacing: 0.14em; color: var(--color-cyan); text-shadow: var(--glow-cyan); opacity: 0.7; }
+  @keyframes bug-idle { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+  @keyframes bug-ring-out { 0%{transform:scale(1);opacity:.4} 100%{transform:scale(1.8);opacity:0} }
+  .arena-placeholder-label { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 0.55rem; letter-spacing: 0.12em; color: var(--color-amber-dim); opacity: 0.3; }
+  @media (prefers-reduced-motion: reduce) { .bug-dot, .bug-ring { animation: none; } }
+</style>

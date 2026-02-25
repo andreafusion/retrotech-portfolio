@@ -1,0 +1,331 @@
+---
+// /src/components/scenes/SceneSkills.astro
+// Skills como panel de control interactivo.
+//
+// Interacción: tap en módulo → expand/collapse acordeón.
+// Técnica CSS: grid-template-rows: 0fr ↔ 1fr
+//   - Sin calcular height en JS (cero layout thrash).
+//   - La transición es puramente CSS, el JS solo toggle clases.
+// Datos: src/data/skills.ts (fuente única, sin hardcode aquí).
+
+import { SKILLS } from '@/data/skills';
+---
+
+<div class="scene-content skills-content">
+
+  <!-- Header -->
+  <header class="scene-header">
+    <span class="tag">02 / SKILLS</span>
+    <h2 class="section-title">
+      Lo que<br/>
+      <em class="text-amber glow-amber">construyo.</em>
+    </h2>
+    <p class="section-hint" aria-hidden="true">
+      Toca un módulo para ver más
+    </p>
+  </header>
+
+  <!-- Módulos -->
+  <div
+    class="modules-grid"
+    role="list"
+    aria-label="Módulos de habilidades"
+    id="skills-grid"
+  >
+    {SKILLS.map((skill) => (
+      <div
+        class="module"
+        role="listitem"
+        id={`module-${skill.id}`}
+        data-module
+        aria-expanded="false"
+      >
+        <!-- Trigger (button para a11y) -->
+        <button
+          class="module-trigger"
+          aria-expanded="false"
+          aria-controls={`module-body-${skill.id}`}
+          aria-label={`${skill.label}: ${skill.chips.join(', ')}`}
+          data-trigger
+        >
+          <span class="module-icon" aria-hidden="true">{skill.icon}</span>
+          <span class="module-label">{skill.label}</span>
+          <span class="module-arrow" aria-hidden="true">+</span>
+        </button>
+
+        <!-- Cuerpo expandible -->
+        <div
+          class="module-body"
+          id={`module-body-${skill.id}`}
+          role="region"
+          aria-label={skill.label}
+        >
+          <!-- Inner: necesario para grid-template-rows 0fr trick -->
+          <div class="module-body-inner">
+            <p class="module-detail">{skill.detail}</p>
+            <div class="module-chips" aria-label="Tags">
+              {skill.chips.map((chip) => (
+                <span class="chip">{chip}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+
+</div>
+
+<script>
+  // Acordeón: un módulo abierto a la vez.
+  // Solo manipula clases — las transiciones las hace CSS.
+
+  const grid = document.getElementById('skills-grid');
+  if (!grid) throw new Error('skills-grid not found');
+
+  const modules  = Array.from(grid.querySelectorAll<HTMLElement>('[data-module]'));
+  const triggers = Array.from(grid.querySelectorAll<HTMLButtonElement>('[data-trigger]'));
+
+  function openModule(mod: HTMLElement, trigger: HTMLButtonElement): void {
+    mod.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('aria-expanded', 'true');
+    mod.classList.add('is-open');
+    if (navigator.vibrate) navigator.vibrate(12);
+  }
+
+  function closeModule(mod: HTMLElement, trigger: HTMLButtonElement): void {
+    mod.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-expanded', 'false');
+    mod.classList.remove('is-open');
+  }
+
+  function closeAll(): void {
+    modules.forEach((m, i) => closeModule(m, triggers[i]!));
+  }
+
+  triggers.forEach((trigger, i) => {
+    trigger.addEventListener('click', () => {
+      const mod = modules[i]!;
+      const isOpen = mod.classList.contains('is-open');
+      closeAll();
+      if (!isOpen) openModule(mod, trigger);
+    });
+
+    // Keyboard: Space/Enter ya lo maneja el <button>.
+    // Arrow keys para navegar entre módulos (a11y grid)
+    trigger.addEventListener('keydown', (e: KeyboardEvent) => {
+      let target: HTMLButtonElement | undefined;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        target = triggers[(i + 1) % triggers.length];
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        target = triggers[(i - 1 + triggers.length) % triggers.length];
+      } else if (e.key === 'Escape') {
+        closeAll();
+        trigger.focus();
+      }
+      target?.focus();
+    });
+  });
+</script>
+
+<style>
+  /* ── Layout ──────────────────────────────────── */
+  .skills-content {
+    width: min(95%, 700px);
+    gap: 2rem;
+  }
+
+  .scene-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .section-title {
+    font-size: clamp(1.6rem, 5vw, 2.8rem);
+    line-height: 1.15;
+  }
+
+  .section-title em {
+    font-style: normal;
+  }
+
+  .section-hint {
+    font-size: 0.68rem;
+    color: var(--color-amber-dim);
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Grid de módulos ─────────────────────────── */
+  .modules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  /* ── Módulo (card) ───────────────────────────── */
+  .module {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-r);
+    overflow: hidden;
+    transition:
+      border-color var(--dur-fast) ease,
+      box-shadow   var(--dur-fast) ease;
+  }
+
+  .module:hover,
+  .module:has([data-trigger]:focus-visible) {
+    border-color: var(--color-border-hi);
+  }
+
+  .module.is-open {
+    border-color: var(--color-border-hi);
+    box-shadow: 0 0 16px rgba(255, 179, 71, 0.1);
+    /* Acento top cuando está abierto */
+    border-top-color: var(--color-amber);
+  }
+
+  /* ── Trigger (header clickeable) ────────────── */
+  .module-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--color-amber);
+    font-family: var(--font-display);
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+    transition: background var(--dur-fast) ease;
+  }
+
+  .module-trigger:hover {
+    background: rgba(255, 179, 71, 0.04);
+  }
+
+  .module-trigger:focus-visible {
+    outline: 1px solid var(--color-amber);
+    outline-offset: -2px;
+  }
+
+  .module-icon {
+    font-size: 1.05rem;
+    flex-shrink: 0;
+    color: var(--color-amber);
+    transition: transform var(--dur-mid) var(--ease-out);
+  }
+
+  .module.is-open .module-icon {
+    transform: rotate(15deg) scale(1.1);
+    text-shadow: var(--glow-amber);
+  }
+
+  .module-label {
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .module-arrow {
+    font-size: 0.85rem;
+    color: var(--color-amber-dim);
+    flex-shrink: 0;
+    transition:
+      transform var(--dur-mid) var(--ease-out),
+      color     var(--dur-fast) ease;
+  }
+
+  .module.is-open .module-arrow {
+    transform: rotate(45deg);
+    color: var(--color-amber);
+  }
+
+  /* ── Cuerpo expandible ───────────────────────── */
+  /*
+    Truco grid-template-rows:
+    - Cerrado: rows = "0fr"  → el inner colapsa a 0 sin calcular height
+    - Abierto:  rows = "1fr" → el inner toma su altura natural
+    Transición en la propiedad `grid-template-rows`.
+    El overflow:hidden en .module-body corta el contenido durante el colapso.
+  */
+  .module-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--dur-mid) var(--ease-out);
+    overflow: hidden;
+  }
+
+  .module.is-open .module-body {
+    grid-template-rows: 1fr;
+  }
+
+  /* Inner: min-height:0 es necesario para que 0fr funcione */
+  .module-body-inner {
+    min-height: 0;
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    /* El padding top/bottom se anima junto con el grid row */
+    overflow: hidden;
+  }
+
+  /* Padding visible solo cuando está abierto, también con transición */
+  .module.is-open .module-body-inner {
+    padding-bottom: 12px;
+    padding-top: 4px;
+  }
+
+  .module-detail {
+    font-size: 0.7rem;
+    color: var(--color-amber-dim);
+    letter-spacing: 0.03em;
+    line-height: 1.55;
+  }
+
+  .module-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .chip {
+    font-size: 0.58rem;
+    padding: 2px 7px;
+    background: rgba(0, 229, 255, 0.06);
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    border-radius: 1px;
+    color: var(--color-cyan);
+    letter-spacing: 0.06em;
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+    white-space: nowrap;
+  }
+
+  /* ── Responsive ──────────────────────────────── */
+  @media (max-width: 380px) {
+    .modules-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ── Reduced motion ──────────────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .module-body {
+      transition: none;
+    }
+    .module-icon,
+    .module-arrow {
+      transition: none;
+    }
+  }
+</style>

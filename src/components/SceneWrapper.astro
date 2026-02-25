@@ -1,0 +1,53 @@
+---
+// /src/components/SceneWrapper.astro
+// Enforces consistent 100svh scene structure used by every chapter.
+// Props:
+//   id        — used as anchor (#scene-hero) and aria-label
+//   label     — short human-readable name shown in scroll indicator (Phase 2)
+//   class     — additional classes forwarded to the element
+//   variant   — 'default' | 'dark' | 'split' (visual variation)
+
+interface Props {
+  id: string;
+  label?: string;
+  class?: string;
+  variant?: 'default' | 'dark' | 'split';
+}
+
+const {
+  id,
+  label,
+  class: extraClass = '',
+  variant = 'default',
+} = Astro.props;
+---
+
+<section
+  id={id}
+  class:list={['scene', `scene--${variant}`, extraClass]}
+  aria-label={label ?? id}
+  data-scene={id}
+>
+  <slot />
+</section>
+
+<style>
+  /* Variant overrides */
+  .scene--dark {
+    background-color: var(--color-bg-deep);
+  }
+
+  .scene--split {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  /* Inner layout helper — children can use .scene-content for centering */
+  :global(.scene-content) {
+    width: min(90%, 640px);
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding-block: 2rem;
+  }
+</style>

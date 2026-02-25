@@ -1,0 +1,184 @@
+---
+// /src/components/scenes/SceneContactPlaceholder.astro
+// Placeholder del Contact Bottom Sheet.
+// La isla deslizable con haptics se construye en Fase 6.
+// Muestra el panel visual con los links y CTA de email.
+---
+
+<div class="scene-content contact-content">
+  <div class="scene-header">
+    <span class="tag">07 / CONTACTO</span>
+    <h2 class="section-title">Hablemos.<span class="cursor"></span></h2>
+    <p class="section-sub">Abierto a proyectos, colaboraciones y conversaciones interesantes.</p>
+  </div>
+
+  <!-- Contact panel (bottom sheet en Fase 6) -->
+  <div class="contact-panel" role="group" aria-label="Información de contacto">
+    <div class="contact-row">
+      <span class="contact-icon" aria-hidden="true">@</span>
+      <a href="mailto:hola@tudominio.com" class="contact-link">
+        hola@tudominio.com
+      </a>
+      <button class="btn-copy" id="btn-copy-email" aria-label="Copiar email">
+        <span class="copy-icon" aria-hidden="true">⎘</span>
+        <span class="copy-label">copiar</span>
+      </button>
+    </div>
+
+    <div class="contact-divider" aria-hidden="true"></div>
+
+    <div class="contact-links">
+      <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="contact-link-pill">
+        <span aria-hidden="true">◧</span> GitHub
+      </a>
+      <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" class="contact-link-pill">
+        <span aria-hidden="true">◨</span> LinkedIn
+      </a>
+      <a href="/cv.pdf" target="_blank" rel="noopener noreferrer" class="contact-link-pill">
+        <span aria-hidden="true">◪</span> CV
+      </a>
+    </div>
+
+    <p class="contact-footer">
+      <span class="tag">STATUS</span>
+      <span class="status-dot" aria-hidden="true"></span>
+      Disponible para nuevos proyectos
+    </p>
+  </div>
+</div>
+
+<script>
+  const btnCopy = document.getElementById('btn-copy-email');
+  if (btnCopy) {
+    btnCopy.addEventListener('click', async () => {
+      const email = 'hola@tudominio.com';
+      try {
+        await navigator.clipboard.writeText(email);
+        btnCopy.classList.add('copied');
+        if (navigator.vibrate) navigator.vibrate(30);
+        setTimeout(() => btnCopy.classList.remove('copied'), 2000);
+      } catch {
+        // Fallback: select the link text
+      }
+    });
+  }
+</script>
+
+<style>
+  .contact-content { width: min(95%, 480px); gap: 2rem; }
+  .scene-header { display: flex; flex-direction: column; gap: 0.5rem; }
+  .section-title { font-size: clamp(1.8rem, 5vw, 3rem); }
+  .section-sub { font-size: 0.75rem; color: var(--color-amber-dim); letter-spacing: 0.04em; max-width: 40ch; line-height: 1.6; }
+
+  /* Panel */
+  .contact-panel {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border-hi);
+    border-radius: var(--border-r);
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 0 40px rgba(255, 179, 71, 0.05);
+  }
+
+  /* Email row */
+  .contact-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .contact-icon { color: var(--color-amber-dim); font-size: 0.9rem; }
+
+  .contact-link {
+    font-size: 0.85rem;
+    color: var(--color-amber);
+    letter-spacing: 0.04em;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: text-shadow var(--dur-fast) ease;
+  }
+  .contact-link:hover { text-shadow: var(--glow-amber); }
+
+  /* Copy button */
+  .btn-copy {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    color: var(--color-amber-dim);
+    font-family: var(--font-display);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: var(--border-r);
+    transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+    flex-shrink: 0;
+  }
+  .btn-copy:hover { color: var(--color-amber); border-color: var(--color-border-hi); }
+  .btn-copy.copied {
+    color: var(--color-cyan);
+    border-color: var(--color-cyan);
+    box-shadow: var(--glow-cyan);
+  }
+  .btn-copy.copied .copy-label::after { content: 'd'; }
+  .copy-icon { font-size: 0.85rem; }
+
+  /* Divider */
+  .contact-divider { height: 1px; background: var(--color-border); }
+
+  /* External links */
+  .contact-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .contact-link-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--color-amber-dim);
+    border: 1px solid var(--color-border);
+    padding: 6px 12px;
+    border-radius: 1px;
+    transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  }
+  .contact-link-pill:hover {
+    color: var(--color-amber);
+    border-color: var(--color-border-hi);
+    box-shadow: 0 0 8px rgba(255, 179, 71, 0.1);
+  }
+
+  /* Status */
+  .contact-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.65rem;
+    color: var(--color-amber-dim);
+    letter-spacing: 0.06em;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-cyan);
+    box-shadow: var(--glow-cyan);
+    animation: status-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes status-pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.4; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { .status-dot { animation: none; } }
+</style>
